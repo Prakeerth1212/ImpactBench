@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Execution Algo Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root {
+    --bg: #12151A;
+    --panel: #171B22;
+    --line: #262B35;
+    --text: #E7EAF0;
+    --muted: #838B9C;
+    --accent: #4FB0AE;
+    --accent-dim: #35625F;
+    --buy: #5B8DEF;
+    --sell: #E0895A;
+    --cost: #E2665B;
+    --favorable: #59C08C;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "IBM Plex Sans", sans-serif;
+    font-size: 14px;
+  }
+  .mono { font-family: "IBM Plex Mono", monospace; }
+  #root { min-height: 100vh; }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .header h1 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: 0.2px;
+  }
+  .header .sub {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.2s;
+  }
+  .dot.ok { background: var(--favorable); }
+  .dot.bad { background: var(--cost); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    min-height: calc(100vh - 64px);
+  }
+  @media (max-width: 820px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    padding: 24px;
+  }
+  .config { border-right: 1px solid var(--line); }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .field input, .field select {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 4px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 13px;
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .toggle {
+    display: flex;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .toggle button {
+    flex: 1;
+    padding: 8px 0;
+    background: var(--panel);
+    color: var(--muted);
+    border: none;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .toggle button.active.buy { background: var(--buy); color: #0B0E13; }
+  .toggle button.active.sell { background: var(--sell); color: #0B0E13; }
+
+  .divider { height: 1px; background: var(--line); margin: 20px 0; }
+
+  .advanced summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+
+  .run-btn {
+    width: 100%;
+    padding: 11px 0;
+    background: var(--accent);
+    color: #0B0E13;
+    border: none;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  .run-btn:disabled {
+    background: var(--accent-dim);
+    color: var(--muted);
+    cursor: default;
+  }
+
+  .error-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: rgba(226, 102, 91, 0.1);
+    border: 1px solid var(--cost);
+    border-radius: 4px;
+    color: var(--cost);
+    font-size: 12px;
+  }
+
+  .results-header {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin-bottom: 28px;
+  }
+  .stat {
+    background: var(--panel);
+    padding: 16px 18px;
+  }
+  .stat .label { color: var(--muted); font-size: 11px; margin-bottom: 8px; }
+  .stat .value { font-family: "IBM Plex Mono", monospace; font-size: 22px; font-weight: 500; }
+  .stat .value.cost { color: var(--cost); }
+  .stat .value.favorable { color: var(--favorable); }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: rgba(224, 137, 90, 0.15);
+    color: var(--sell);
+    margin-left: 8px;
+    font-family: "IBM Plex Mono", monospace;
+  }
+
+  .empty-state {
+    color: var(--muted);
+    font-size: 13px;
+    padding: 40px 0;
+    text-align: center;
+    border: 1px dashed var(--line);
+    border-radius: 6px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left;
+    color: var(--muted);
+    font-weight: 500;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    font-family: "IBM Plex Mono", monospace;
+  }
+  tr:last-child td { border-bottom: none; }
+
+  .chart-section { margin-top: 28px; }
+  .chart-title { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+
+  .algo-pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-family: "IBM Plex Mono", monospace;
+  }
+  .algo-pill.twap { background: rgba(91, 141, 239, 0.15); color: var(--buy); }
+  .algo-pill.vwap { background: rgba(224, 137, 90, 0.15); color: var(--sell); }
+  .algo-pill.pov  { background: rgba(79, 176, 174, 0.15); color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script id="app-source" type="text/plain">
+const { useState, useEffect } = React;
+
+const API_BASE = "http://localhost:8000";
+
+function useHealthCheck() {
+  const [status, setStatus] = useState("checking");
+  useEffect(() => {
+    fetch(`${API_BASE}/health`)
+      .then(r => r.ok ? setStatus("ok") : setStatus("bad"))
+      .catch(() => setStatus("bad"));
+  }, []);
+  return status;
+}
+
+function Field({ label, children }) {
+  return <div className="field"><label>{label}</label>{children}</div>;
+}
+
+function AlgoPill({ algo }) {
+  return <span className={`algo-pill ${algo}`}>{algo.toUpperCase()}</span>;
+}
+
+// Small hand-rolled SVG bar chart -- no external chart library needed for
+// this scale of data, and it keeps this file dependency-free beyond React.
+function ShortfallChart({ history }) {
+  if (history.length === 0) return null;
+  const width = 640, height = 160, barGap = 10;
+  const barWidth = Math.min(48, (width - barGap * (history.length - 1)) / history.length);
+  const vals = history.map(h => h.implementation_shortfall_bps ?? 0);
+  const maxAbs = Math.max(10, ...vals.map(v => Math.abs(v)));
+  const zeroY = height / 2;
+  const scale = (height / 2 - 10) / maxAbs;
+
+  const colors = { twap: "#5B8DEF", vwap: "#E0895A", pov: "#4FB0AE" };
+
+  return (
+    <svg width="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMinYMid meet">
+      <line x1="0" y1={zeroY} x2={width} y2={zeroY} stroke="#2A2F3A" strokeWidth="1" />
+      {history.map((h, i) => {
+        const v = h.implementation_shortfall_bps ?? 0;
+        const barH = Math.abs(v) * scale;
+        const x = i * (barWidth + barGap);
+        const y = v >= 0 ? zeroY - barH : zeroY;
+        return (
+          <g key={i}>
+            <rect x={x} y={y} width={barWidth} height={Math.max(barH, 1)} fill={colors[h.algo]} opacity="0.85" />
+            <text x={x + barWidth / 2} y={v >= 0 ? y - 4 : y + barH + 12} fill="#838B9C" fontSize="9" fontFamily="IBM Plex Mono" textAnchor="middle">
+              {v.toFixed(0)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function App() {
+  const health = useHealthCheck();
+
+  const [symbol, setSymbol] = useState("AAPL");
+  const [side, setSide] = useState("buy");
+  const [quantity, setQuantity] = useState(20000);
+  const [horizonMinutes, setHorizonMinutes] = useState(20);
+  const [arrivalPrice, setArrivalPrice] = useState(190.0);
+  const [algo, setAlgo] = useState("twap");
+  const [participationRate, setParticipationRate] = useState(0.15);
+  const [riskAversion, setRiskAversion] = useState(0.000001);
+
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [bgFlowSeed, setBgFlowSeed] = useState(42);
+  const [bgFlowRate, setBgFlowRate] = useState(10.0);
+  const [bgFlowQty, setBgFlowQty] = useState(60.0);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
+
+  async function runSimulation() {
+    setLoading(true);
+    setError(null);
+    try {
+      const body = {
+        symbol, side,
+        quantity: Number(quantity),
+        horizon_seconds: Number(horizonMinutes) * 60,
+        algo,
+        arrival_price: Number(arrivalPrice),
+        risk_aversion: Number(riskAversion),
+        background_flow_seed: Number(bgFlowSeed),
+        background_flow_arrival_rate: Number(bgFlowRate),
+        background_flow_qty_mean: Number(bgFlowQty),
+      };
+      if (algo === "pov") body.participation_rate = Number(participationRate);
+
+      const res = await fetch(`${API_BASE}/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail ? JSON.stringify(data.detail) : "Simulation failed");
+      }
+      setResult(data);
+      setHistory(h => [...h, { ...data, quantity: Number(quantity), ts: new Date().toLocaleTimeString() }]);
+    } catch (e) {
+      setError(e.message || "Could not reach the simulator API");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="header">
+        <div>
+          <h1>Execution Algo Simulator</h1>
+          <div className="sub">TWAP / VWAP / POV against a live matching engine</div>
+        </div>
+        <div className="status">
+          <span className={`dot ${health}`}></span>
+          {health === "ok" ? `connected -- ${API_BASE}` : health === "checking" ? "connecting..." : `unreachable -- start the API at ${API_BASE}`}
+        </div>
+      </div>
+
+      <div className="layout">
+        <div className="panel config">
+          <Field label="Symbol">
+            <input value={symbol} onChange={e => setSymbol(e.target.value.toUpperCase())} />
+          </Field>
+
+          <Field label="Side">
+            <div className="toggle">
+              <button className={side === "buy" ? "active buy" : ""} onClick={() => setSide("buy")}>BUY</button>
+              <button className={side === "sell" ? "active sell" : ""} onClick={() => setSide("sell")}>SELL</button>
+            </div>
+          </Field>
+
+          <div className="row2">
+            <Field label="Quantity (shares)">
+              <input type="number" value={quantity} onChange={e => setQuantity(e.target.value)} />
+            </Field>
+            <Field label="Horizon (minutes)">
+              <input type="number" value={horizonMinutes} onChange={e => setHorizonMinutes(e.target.value)} />
+            </Field>
+          </div>
+
+          <Field label="Arrival price">
+            <input type="number" step="0.01" value={arrivalPrice} onChange={e => setArrivalPrice(e.target.value)} />
+          </Field>
+
+          <Field label="Algorithm">
+            <select value={algo} onChange={e => setAlgo(e.target.value)}>
+              <option value="twap">TWAP -- equal time slices</option>
+              <option value="vwap">VWAP -- volume-weighted (synthetic profile)</option>
+              <option value="pov">POV -- adaptive, reacts to volume</option>
+            </select>
+          </Field>
+
+          {algo === "pov" && (
+            <Field label="Participation rate (0-1)">
+              <input type="number" step="0.01" min="0.01" max="1" value={participationRate} onChange={e => setParticipationRate(e.target.value)} />
+            </Field>
+          )}
+
+          <div className="divider"></div>
+
+          <details className="advanced" open={showAdvanced} onToggle={e => setShowAdvanced(e.target.open)}>
+            <summary>Advanced: risk aversion &amp; background flow</summary>
+            <Field label="Risk aversion (lambda)">
+              <input type="number" step="0.0000001" value={riskAversion} onChange={e => setRiskAversion(e.target.value)} />
+            </Field>
+            <div className="row2">
+              <Field label="Background flow seed">
+                <input type="number" value={bgFlowSeed} onChange={e => setBgFlowSeed(e.target.value)} />
+              </Field>
+              <Field label="Arrival rate (orders/sec)">
+                <input type="number" step="0.5" value={bgFlowRate} onChange={e => setBgFlowRate(e.target.value)} />
+              </Field>
+            </div>
+            <Field label="Background order mean size">
+              <input type="number" value={bgFlowQty} onChange={e => setBgFlowQty(e.target.value)} />
+            </Field>
+          </details>
+
+          <button className="run-btn" disabled={loading} onClick={runSimulation}>
+            {loading ? "Running simulation..." : "Run simulation"}
+          </button>
+
+          {error && <div className="error-box">{error}</div>}
+        </div>
+
+        <div className="panel">
+          {!result ? (
+            <div className="empty-state">Configure an order on the left and run it to see results here.</div>
+          ) : (
+            <React.Fragment>
+              <div className="results-header">
+                Latest run -- order <span className="mono">{result.order_id.slice(0, 8)}</span>
+                {result.volume_profile_is_synthetic && <span className="badge">synthetic volume profile</span>}
+              </div>
+
+              <div className="stat-row">
+                <div className="stat">
+                  <div className="label">Filled / requested</div>
+                  <div className="value">{result.filled_quantity.toLocaleString()} / {result.requested_quantity.toLocaleString()}</div>
+                </div>
+                <div className="stat">
+                  <div className="label">Fill rate</div>
+                  <div className="value">{(100 * result.filled_quantity / result.requested_quantity).toFixed(0)}%</div>
+                </div>
+                <div className="stat">
+                  <div className="label">Implementation shortfall</div>
+                  <div className={`value ${result.implementation_shortfall_bps > 0 ? "cost" : "favorable"}`}>
+                    {result.implementation_shortfall_bps != null ? `${result.implementation_shortfall_bps.toFixed(1)} bps` : "--"}
+                  </div>
+                </div>
+                <div className="stat">
+                  <div className="label">Interval VWAP (secondary)</div>
+                  <div className="value">{result.interval_vwap_bps != null ? `${result.interval_vwap_bps.toFixed(1)} bps` : "--"}</div>
+                </div>
+              </div>
+
+              {history.length > 0 && (
+                <div className="chart-section">
+                  <div className="chart-title">Implementation shortfall across this session's runs</div>
+                  <ShortfallChart history={history} />
+                </div>
+              )}
+
+              <div className="chart-section">
+                <div className="chart-title">Run history</div>
+                <table>
+                  <thead>
+                    <tr><th>Time</th><th>Algo</th><th>Qty</th><th>Fill %</th><th>Shortfall (bps)</th></tr>
+                  </thead>
+                  <tbody>
+                    {history.slice().reverse().map((h, i) => (
+                      <tr key={i}>
+                        <td>{h.ts}</td>
+                        <td><AlgoPill algo={h.algo} /></td>
+                        <td>{h.quantity.toLocaleString()}</td>
+                        <td>{(100 * h.filled_quantity / h.requested_quantity).toFixed(0)}%</td>
+                        <td>{h.implementation_shortfall_bps != null ? h.implementation_shortfall_bps.toFixed(1) : "--"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </React.Fragment>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+<script>
+  // Explicit Babel transform with runtime: "classic" -- babel-standalone's
+  // default preset now targets the "automatic" JSX runtime, which emits
+  // `import { jsx } from "react/jsx-runtime"`. That's an ES module import,
+  // which cannot execute via eval() in a plain script with no module
+  // resolution -- it would fail hard in every browser, not just this one.
+  // Forcing "classic" makes Babel emit React.createElement(...) calls
+  // instead, which work directly against the globally-loaded UMD React
+  // build above. Caught by actually transpiling and rendering this file
+  // in a headless Node harness before handing it over, not by inspection.
+  const _source = document.getElementById("app-source").textContent;
+  const _compiled = Babel.transform(_source, {
+    presets: [["react", { runtime: "classic" }]],
+  }).code;
+  (0, eval)(_compiled);
+</script>
+</body>
+</html>
